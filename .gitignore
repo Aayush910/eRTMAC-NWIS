@@ -1,0 +1,24 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets and local config
+.env
+
+# Local data (databases, vectors, uploads)
+backend/data/nwis.db
+backend/data/raw/*
+backend/data/processed/*
+backend/data/exports/*
+backend/chroma_db/
+
+# Node
+node_modules/
+dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
