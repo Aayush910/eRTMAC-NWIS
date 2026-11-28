@@ -13,6 +13,7 @@ backend/data/raw/*
 backend/data/processed/*
 backend/data/exports/*
 backend/chroma_db/
+backend/data/synthetic/pdfs/
 
 # Node
 node_modules/

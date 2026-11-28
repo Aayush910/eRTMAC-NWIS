@@ -186,6 +186,10 @@ class DocumentChunk(Base, TimestampMixin, ProvenanceMixin):
     __tablename__ = "document_chunks"
     __table_args__ = (
         UniqueConstraint("document_id", "chunk_index", name="uq_chunk_document_index"),
+        CheckConstraint(
+            "depth_reference IS NULL OR " + _in("depth_reference", DEPTH_REFERENCES),
+            name="ck_chunks_depth_reference",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -197,8 +201,10 @@ class DocumentChunk(Base, TimestampMixin, ProvenanceMixin):
     well_code: Mapped[Optional[str]] = mapped_column(String(50), index=True)  # as extracted
     well_id: Mapped[Optional[int]] = mapped_column(ForeignKey("wells.id", ondelete="SET NULL"))
     formation_name: Mapped[Optional[str]] = mapped_column(String(200))
+    # Chunk depths are ALWAYS stored in metres (feet are converted on extraction).
     depth_start: Mapped[Optional[float]] = mapped_column(Float)
     depth_end: Mapped[Optional[float]] = mapped_column(Float)
+    depth_reference: Mapped[Optional[str]] = mapped_column(String(10))  # MD / TVD, NULL if unstated
     incident_type: Mapped[Optional[str]] = mapped_column(String(50))
     vector_id: Mapped[Optional[str]] = mapped_column(String(64), unique=True)  # id in ChromaDB
 

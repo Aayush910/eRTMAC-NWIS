@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     # Database (SQLite now; change this one line to move to PostgreSQL later)
     database_url: str = "sqlite:///./data/nwis.db"
 
+    # Uploaded documents (relative to the backend folder, like the database)
+    raw_dir: str = "data/raw"
+    upload_max_mb: int = 25
+
     # Local LLM through Ollama
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:3b"
@@ -26,6 +30,10 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @property
+    def upload_max_bytes(self) -> int:
+        return self.upload_max_mb * 1024 * 1024
 
 
 settings = Settings()

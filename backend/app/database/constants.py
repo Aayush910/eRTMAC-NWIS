@@ -13,7 +13,7 @@ INCIDENT_TYPES = [
 
 DEPTH_REFERENCES = ["MD", "TVD"]  # measured depth / true vertical depth
 USER_ROLES = ["admin", "engineer", "viewer"]
-DOCUMENT_STATUSES = ["pending", "processing", "indexed", "failed"]
+DOCUMENT_STATUSES = ["pending", "processing", "extracted", "indexed", "failed"]
 
 # Every synthetic record carries this provenance string.
 SYNTHETIC_SOURCE = "synthetic:seed_v1"

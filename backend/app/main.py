@@ -3,7 +3,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import wells
+from app.api import documents, wells
 from app.config import settings
 
 app = FastAPI(
@@ -23,6 +23,7 @@ app.add_middleware(
 )
 
 app.include_router(wells.router)
+app.include_router(documents.router)
 
 
 @app.get("/health")
