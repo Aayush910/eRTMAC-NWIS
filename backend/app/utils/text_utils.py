@@ -1,4 +1,4 @@
-"""Text cleaning for extracted PDF text."""
+"""Text cleaning for extracted text."""
 import re
 import unicodedata
 
@@ -16,3 +16,11 @@ def clean_text(text: str) -> str:
     text = "\n".join(line.strip() for line in text.splitlines())
     text = _BLANK_LINES.sub("\n\n", text)
     return text.strip()
+
+
+def decode_text(raw: bytes) -> str:
+    """Decode a text file: UTF-8 first (with or without BOM), else Latin-1 (never fails)."""
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")

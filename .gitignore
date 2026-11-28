@@ -14,6 +14,8 @@ backend/data/processed/*
 backend/data/exports/*
 backend/chroma_db/
 backend/data/synthetic/pdfs/
+backend/data/synthetic/office/
+
 
 # Node
 node_modules/

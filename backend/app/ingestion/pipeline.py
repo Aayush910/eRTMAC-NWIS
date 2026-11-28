@@ -11,8 +11,8 @@ from app.core.exceptions import DuplicateDocumentError, IngestionError
 from app.database.models import Document, DocumentChunk, Well, WellDocument
 from app.ingestion.chunking import chunk_pages
 from app.ingestion.file_validator import validate_upload
+from app.ingestion.loaders import load_document
 from app.ingestion.metadata_extractor import extract_chunk_metadata, extract_well_codes
-from app.ingestion.pdf_loader import load_pdf
 from app.utils.file_utils import sha256_bytes
 
 logger = logging.getLogger(__name__)
@@ -24,25 +24,33 @@ def _single(values: list[str]) -> Optional[str]:
 
 
 def _extract_and_store(db: Session, document: Document, path: Path) -> None:
-    pages = load_pdf(path)
-    document.page_count = len(pages)
+    loaded = load_document(path, f".{document.file_type}")
+    pages = loaded.pages
+    document.page_count = loaded.page_count
 
     if not any(page.has_text for page in pages):
-        raise IngestionError(
-            "No extractable text was found. This looks like a scanned PDF; OCR support is added in a later stage."
-        )
+        if document.file_type == "pdf":
+            raise IngestionError(
+                "No extractable text was found. This looks like a scanned PDF; OCR support is added in a later stage."
+            )
+        raise IngestionError("The file contains no readable text.")
 
     chunks = chunk_pages(pages)
-    page_codes = {page.page_number: extract_well_codes(page.full_text) for page in pages}
 
-    # Work out each chunk's well: its own single code first, else the page header's single code.
+    # Which well codes could a chunk inherit? Depends on the format (see loaders.py).
+    if loaded.inherit_scope == "document":
+        shared = extract_well_codes("\n".join(page.full_text for page in pages))
+        unit_codes = [shared] * len(pages)
+    else:
+        unit_codes = [extract_well_codes(page.full_text) for page in pages]
+
     prepared = []
     for chunk in chunks:
         meta = extract_chunk_metadata(chunk.content)
-        well_code = _single(meta.well_codes) or _single(page_codes[chunk.page_number])
+        well_code = _single(meta.well_codes) or _single(unit_codes[chunk.unit_index])
         prepared.append((chunk, meta, well_code))
 
-    codes_in_document = {code for codes in page_codes.values() for code in codes}
+    codes_in_document = {code for codes in unit_codes for code in codes}
     known: dict[str, int] = {}  # only wells that really exist in our database
     if codes_in_document:
         known = {
@@ -55,6 +63,7 @@ def _extract_and_store(db: Session, document: Document, path: Path) -> None:
             document_id=document.id,
             chunk_index=chunk.index,
             page_number=chunk.page_number,
+            section_label=chunk.section_label,
             content=chunk.content,
             source_type=chunk.source_type,
             well_code=well_code,
@@ -73,12 +82,14 @@ def _extract_and_store(db: Session, document: Document, path: Path) -> None:
 
     document.chunk_count = len(prepared)
     document.extracted_metadata = {
-        "extraction_method": "pymupdf",
+        "extraction_method": loaded.method,
         "well_codes": sorted(codes_in_document),
         "unregistered_well_codes": sorted(codes_in_document - set(known)),
         "formations": sorted({f for _, meta, _ in prepared for f in meta.formations}),
         "incident_types": sorted({t for _, meta, _ in prepared for t in meta.incident_types}),
-        "pages_without_text": [page.page_number for page in pages if not page.has_text],
+        "pages_without_text": (
+            [page.page_number for page in pages if not page.has_text] if document.file_type == "pdf" else []
+        ),
     }
     document.status = "extracted"
     db.commit()
@@ -95,7 +106,7 @@ def ingest_document(
     doc_type: Optional[str] = None,
 ) -> Document:
     """Ingest one uploaded file. Raises FileValidationError / DuplicateDocumentError for bad
-    uploads. If reading the PDF fails, the document is saved with status "failed"."""
+    uploads. If reading the file fails, the document is saved with status "failed"."""
     validated = validate_upload(filename, content)
 
     file_hash = sha256_bytes(content)
@@ -133,7 +144,7 @@ def ingest_document(
             message = str(exc)
         else:
             logger.exception("Failed to extract document id=%s", document.id)
-            message = "The PDF could not be read. It may be corrupted or in an unsupported format."
+            message = "The file could not be read. It may be corrupted or in an unsupported format."
         document.status = "failed"
         document.error_message = message  # never include file paths or stack traces
         db.commit()

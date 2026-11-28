@@ -1,28 +1,11 @@
 """Read text out of PDF files with PyMuPDF, page by page."""
-from dataclasses import dataclass, field
-
 import pymupdf
 
 from app.core.exceptions import IngestionError
+from app.ingestion.document_content import PageContent
 from app.utils.text_utils import clean_text
 
 MARGIN_FRACTION = 0.07  # top/bottom 7% of the page counts as header/footer
-MIN_TEXT_CHARS = 20     # a page with less body text is treated as having none (maybe scanned)
-
-
-@dataclass
-class PageContent:
-    page_number: int  # starts at 1, as printed in the PDF viewer
-    blocks: list[str] = field(default_factory=list)         # body text, one string per block
-    margin_blocks: list[str] = field(default_factory=list)  # header / footer text
-
-    @property
-    def full_text(self) -> str:
-        return "\n".join(self.margin_blocks + self.blocks)
-
-    @property
-    def has_text(self) -> bool:
-        return len("".join(self.blocks).strip()) >= MIN_TEXT_CHARS
 
 
 def load_pdf(path) -> list[PageContent]:

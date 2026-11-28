@@ -29,6 +29,7 @@ class ChunkRead(BaseModel):
     id: int
     chunk_index: int
     page_number: Optional[int]
+    section_label: Optional[str]
     content: str
     source_type: Optional[str]
     well_code: Optional[str]

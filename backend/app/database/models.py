@@ -196,6 +196,7 @@ class DocumentChunk(Base, TimestampMixin, ProvenanceMixin):
     document_id: Mapped[int] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
     chunk_index: Mapped[int] = mapped_column(Integer)
     page_number: Mapped[Optional[int]] = mapped_column(Integer)
+    section_label: Mapped[Optional[str]] = mapped_column(String(200))  # "Sheet: Formations", "Table 1"; NULL for PDFs
     content: Mapped[str] = mapped_column(Text)
     source_type: Mapped[Optional[str]] = mapped_column(String(20))  # text, table, ocr
     well_code: Mapped[Optional[str]] = mapped_column(String(50), index=True)  # as extracted

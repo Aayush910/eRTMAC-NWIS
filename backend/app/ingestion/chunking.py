@@ -1,8 +1,9 @@
-"""Split page text into chunks that never cross a page boundary."""
+"""Split content units (PDF pages, sheets, tables, documents) into chunks."""
 import re
 from dataclasses import dataclass
+from typing import Optional
 
-from app.ingestion.pdf_loader import PageContent
+from app.ingestion.document_content import PageContent
 
 MIN_CHARS = 100   # a block shorter than this is joined with the following block(s)
 MAX_CHARS = 1200  # a block longer than this is split at sentence ends
@@ -10,10 +11,12 @@ MAX_CHARS = 1200  # a block longer than this is split at sentence ends
 
 @dataclass
 class TextChunk:
-    index: int        # position within the whole document
-    page_number: int
+    index: int                 # position within the whole document
+    unit_index: int            # which content unit (page, sheet, table...) it came from
+    page_number: Optional[int]
     content: str
-    source_type: str = "text"
+    source_type: str = "text"  # text or table
+    section_label: Optional[str] = None
 
 
 def _split_long(text: str, max_chars: int) -> list[str]:
@@ -39,8 +42,14 @@ def _split_long(text: str, max_chars: int) -> list[str]:
     return pieces
 
 
-def _chunk_page(page: PageContent, min_chars: int, max_chars: int) -> list[str]:
-    texts: list[str] = []
+def _chunk_unit(page: PageContent, min_chars: int, max_chars: int) -> list[str]:
+    if not page.merge_blocks:  # table rows: one chunk each, never merged
+        texts: list[str] = []
+        for block in page.blocks:
+            texts.extend(_split_long(block, max_chars))
+        return texts
+
+    texts = []
     current: list[str] = []
     length = 0
     for block in page.blocks:
@@ -60,7 +69,10 @@ def _chunk_page(page: PageContent, min_chars: int, max_chars: int) -> list[str]:
 
 def chunk_pages(pages: list[PageContent], min_chars: int = MIN_CHARS, max_chars: int = MAX_CHARS) -> list[TextChunk]:
     chunks: list[TextChunk] = []
-    for page in pages:
-        for text in _chunk_page(page, min_chars, max_chars):
-            chunks.append(TextChunk(index=len(chunks), page_number=page.page_number, content=text))
+    for unit_index, page in enumerate(pages):
+        for text in _chunk_unit(page, min_chars, max_chars):
+            chunks.append(TextChunk(
+                index=len(chunks), unit_index=unit_index, page_number=page.page_number,
+                content=text, source_type=page.source_type, section_label=page.label,
+            ))
     return chunks
