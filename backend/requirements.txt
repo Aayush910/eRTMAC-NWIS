@@ -10,3 +10,7 @@ python-multipart
 python-docx
 pandas
 openpyxl
+pdfplumber
+pytesseract
+pillow
+

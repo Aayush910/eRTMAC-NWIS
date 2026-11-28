@@ -18,6 +18,14 @@ class Settings(BaseSettings):
     raw_dir: str = "data/raw"
     upload_max_mb: int = 25
 
+    # OCR (Tesseract). Override TESSERACT_CMD in .env if you installed it elsewhere.
+    ocr_enabled: bool = True
+    tesseract_cmd: str = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    ocr_language: str = "eng"
+    ocr_dpi: int = 300
+    ocr_max_pages: int = 50            # safety limit per document
+    ocr_low_confidence: float = 70.0   # pages below this are flagged in the metadata
+
     # Local LLM through Ollama
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:3b"

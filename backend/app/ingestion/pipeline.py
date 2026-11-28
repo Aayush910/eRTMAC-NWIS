@@ -23,17 +23,22 @@ def _single(values: list[str]) -> Optional[str]:
     return values[0] if len(values) == 1 else None
 
 
+def _no_text_message(document: Document, loaded) -> str:
+    if document.file_type != "pdf":
+        return "The file contains no readable text."
+    note = loaded.extra_metadata.get("ocr_note")
+    if note:
+        return f"No extractable text was found. This looks like a scanned PDF. {note}"
+    return "No extractable text was found. This looks like a scanned PDF and OCR could not read any text from it."
+
+
 def _extract_and_store(db: Session, document: Document, path: Path) -> None:
     loaded = load_document(path, f".{document.file_type}")
     pages = loaded.pages
     document.page_count = loaded.page_count
 
     if not any(page.has_text for page in pages):
-        if document.file_type == "pdf":
-            raise IngestionError(
-                "No extractable text was found. This looks like a scanned PDF; OCR support is added in a later stage."
-            )
-        raise IngestionError("The file contains no readable text.")
+        raise IngestionError(_no_text_message(document, loaded))
 
     chunks = chunk_pages(pages)
 
@@ -80,17 +85,23 @@ def _extract_and_store(db: Session, document: Document, path: Path) -> None:
     for well_id in sorted(set(known.values())):
         db.add(WellDocument(well_id=well_id, document_id=document.id))
 
-    document.chunk_count = len(prepared)
-    document.extracted_metadata = {
+    metadata = {
         "extraction_method": loaded.method,
         "well_codes": sorted(codes_in_document),
         "unregistered_well_codes": sorted(codes_in_document - set(known)),
         "formations": sorted({f for _, meta, _ in prepared for f in meta.formations}),
         "incident_types": sorted({t for _, meta, _ in prepared for t in meta.incident_types}),
-        "pages_without_text": (
-            [page.page_number for page in pages if not page.has_text] if document.file_type == "pdf" else []
-        ),
+        "pages_without_text": [],
     }
+    if document.file_type == "pdf":
+        with_text = {page.page_number for page in pages if page.has_text}
+        metadata["pages_without_text"] = [
+            number for number in range(1, (loaded.page_count or 0) + 1) if number not in with_text
+        ]
+    metadata.update(loaded.extra_metadata)  # OCR pages, confidences, notes, table counts
+
+    document.chunk_count = len(prepared)
+    document.extracted_metadata = metadata
     document.status = "extracted"
     db.commit()
 

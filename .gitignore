@@ -15,6 +15,10 @@ backend/data/exports/*
 backend/chroma_db/
 backend/data/synthetic/pdfs/
 backend/data/synthetic/office/
+backend/data/synthetic/scanned/
+backend/data/synthetic/tables/
+
+
 
 
 # Node
