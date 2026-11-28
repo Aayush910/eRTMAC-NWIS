@@ -23,12 +23,32 @@ class Settings(BaseSettings):
     tesseract_cmd: str = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
     ocr_language: str = "eng"
     ocr_dpi: int = 300
-    ocr_max_pages: int = 50            # safety limit per document
-    ocr_low_confidence: float = 70.0   # pages below this are flagged in the metadata
+    ocr_max_pages: int = 50
+    ocr_low_confidence: float = 70.0
+
+    # Embeddings. Documents and questions must use the SAME model.
+    # If you switch to all-MiniLM-L6-v2, also set EMBEDDING_QUERY_PREFIX= (empty) and rebuild the index.
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_query_prefix: str = "Represent this sentence for searching relevant passages: "
+    embedding_device: str = "auto"      # auto = GPU if available, else CPU
+    embedding_batch_size: int = 32
+
+    # Vector database (ChromaDB, stored on disk, relative to the backend folder)
+    chroma_dir: str = "chroma_db"
+    chroma_collection: str = "nwis_chunks"
+    auto_index_on_upload: bool = True
+
+    # Retrieval (rag_min_score is a starting guess; we tune it with real measurements)
+    rag_top_k: int = 6
+    rag_min_score: float = 0.30
+    rag_max_context_chars: int = 6000
 
     # Local LLM through Ollama
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:3b"
+    llm_temperature: float = 0.1
+    llm_num_ctx: int = 4096
+    llm_timeout_seconds: int = 180
 
     # Comma-separated list of frontend addresses allowed to call this API
     cors_origins: str = "http://localhost:5173"

@@ -13,4 +13,6 @@ openpyxl
 pdfplumber
 pytesseract
 pillow
-
+chromadb
+sentence-transformers
+torch

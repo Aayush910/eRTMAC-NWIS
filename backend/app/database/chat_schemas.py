@@ -1,0 +1,102 @@
+"""API shapes for the question-answering endpoints."""
+from datetime import datetime
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.database.constants import INCIDENT_TYPES
+
+
+class ChatAskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=1000)
+    top_k: Optional[int] = Field(default=None, ge=1, le=15)
+    well_code: Optional[str] = Field(default=None, max_length=50)
+    incident_type: Optional[str] = None
+
+    @field_validator("question")
+    @classmethod
+    def _clean_question(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 3:
+            raise ValueError("The question is too short.")
+        return value
+
+    @field_validator("well_code")
+    @classmethod
+    def _clean_well_code(cls, value):
+        return value.strip().upper() if value else None
+
+    @field_validator("incident_type")
+    @classmethod
+    def _check_incident_type(cls, value):
+        if value is not None and value not in INCIDENT_TYPES:
+            raise ValueError(f"incident_type must be one of {INCIDENT_TYPES}")
+        return value
+
+
+class SourceRead(BaseModel):
+    number: int
+    chunk_id: int
+    document_id: int
+    document_name: str
+    page_number: Optional[int]
+    section_label: Optional[str]
+    well_code: Optional[str]
+    formation_name: Optional[str]
+    depth_start: Optional[float]
+    depth_end: Optional[float]
+    depth_reference: Optional[str]
+    incident_type: Optional[str]
+    source_type: Optional[str]
+    from_ocr: bool
+    snippet: str
+    score: float
+    data_source: str
+    is_synthetic: bool
+    also_in: list[str]
+    cited: bool
+
+
+class LatencyRead(BaseModel):
+    retrieval_ms: float
+    generation_ms: float
+    total_ms: float
+
+
+class ChatResponse(BaseModel):
+    query_id: int
+    question: str
+    answer: str
+    answer_type: str                 # "generated" or "insufficient_evidence"
+    sources: list[SourceRead]
+    warnings: list[str]
+    contains_synthetic_data: bool
+    disclaimer: str
+    model: Optional[str]
+    latency: LatencyRead
+
+
+class RetrieveResponse(BaseModel):
+    question: str
+    sources: list[SourceRead]
+    retrieval_ms: float
+
+
+class HistoryItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    question: str
+    answer: Optional[str]
+    model_name: Optional[str]
+    latency_ms: Optional[float]
+    sources: Optional[list]
+    created_at: datetime
+
+
+class IndexStats(BaseModel):
+    embedding_model: str
+    collection: str
+    vectors: int
+    indexed_documents: int
+    documents_waiting_for_index: int

@@ -1,14 +1,50 @@
-"""Shared test fixtures. Tests use a throwaway in-memory database,
-so they never touch your real data/nwis.db."""
+"""Shared test fixtures. Tests use a throwaway in-memory database and a throwaway
+vector index, so they never touch your real data."""
+import hashlib
+import re
+
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.config import settings
 from app.database.connection import create_db_engine, get_db
 from app.database.models import Base
 from app.database.seed import seed_synthetic_data
+from app.ingestion import embedding
 from app.main import app
+
+
+class FakeEmbedder:
+    """Deterministic stand-in for the real model: hashes words into 256 buckets.
+    Texts that share words get similar vectors. Fast, offline, good enough to test plumbing."""
+    model_name = "fake-hash-embedder"
+    device_name = "cpu"
+
+    def _vector(self, text: str) -> list[float]:
+        vector = np.zeros(256)
+        for token in re.findall(r"[a-z0-9]+", text.lower()):
+            vector[int(hashlib.md5(token.encode()).hexdigest(), 16) % 256] += 1.0
+        norm = np.linalg.norm(vector)
+        return (vector / norm).tolist() if norm else vector.tolist()
+
+    def embed_documents(self, texts):
+        return [self._vector(t) for t in texts]
+
+    def embed_query(self, text):
+        return self._vector(text)
+
+
+@pytest.fixture(autouse=True)
+def fake_embedder(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "chroma_dir", str(tmp_path / "chroma"))
+    monkeypatch.setattr(settings, "auto_index_on_upload", False)
+    monkeypatch.setattr(settings, "rag_min_score", 0.05)
+    fake = FakeEmbedder()
+    monkeypatch.setattr(embedding, "get_embedder", lambda: fake)
+    return fake
 
 
 @pytest.fixture()

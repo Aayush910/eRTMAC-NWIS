@@ -1,4 +1,5 @@
 """Business logic for documents."""
+import logging
 from pathlib import Path
 from typing import Optional
 
@@ -7,6 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database.models import Document, DocumentChunk
+from app.rag import vector_store
+
+logger = logging.getLogger(__name__)
 
 
 def list_documents(
@@ -35,12 +39,18 @@ def get_chunks(db: Session, document_id: int) -> list[DocumentChunk]:
 
 
 def delete_document(db: Session, document_id: int) -> bool:
-    """Delete the document row (chunks and well links go with it) and the stored file.
-    In Stage 5 this will also remove the vectors from ChromaDB."""
+    """Delete the document row (chunks and well links go with it), its vectors and its stored file."""
     document = db.get(Document, document_id)
     if document is None:
         return False
     stored_filename = document.stored_filename
+
+    try:
+        vector_store.delete_document_vectors(document_id)
+    except Exception:
+        # Orphan vectors are harmless: retrieval skips ids whose SQLite row no longer exists.
+        logger.warning("Could not remove vectors of document %s", document_id, exc_info=True)
+
     db.delete(document)
     db.commit()
     # Path(...).name guarantees we can only ever delete inside the raw folder.
