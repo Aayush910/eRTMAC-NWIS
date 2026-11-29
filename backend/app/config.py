@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     rag_top_k: int = 6
     rag_min_score: float = 0.30
     rag_max_context_chars: int = 6000
+    rag_retrieval_mode: str = "hybrid"  # vector, bm25 or hybrid
 
     # Local LLM through Ollama
     ollama_base_url: str = "http://localhost:11434"

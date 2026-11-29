@@ -95,15 +95,31 @@ def add_chunks(embedding_model: str, chunks: list[DocumentChunk], vectors: list[
         )
 
 
-def build_where(*, well_code: Optional[str] = None, incident_type: Optional[str] = None,
-                document_id: Optional[int] = None) -> Optional[dict]:
+def build_where(
+    *, well_code: Optional[str] = None, well_codes: Optional[list] = None,
+    incident_type: Optional[str] = None, document_id: Optional[int] = None,
+    document_ids: Optional[list] = None, depth_range: Optional[tuple] = None,
+) -> Optional[dict]:
+    """Chroma filter. Depth filtering keeps chunks whose depth interval OVERLAPS the range
+    (chunks with no depth are excluded)."""
+    codes = list(well_codes or [])
+    if well_code and well_code not in codes:
+        codes.append(well_code)
+    ids = list(document_ids or [])
+    if document_id is not None and document_id not in ids:
+        ids.append(document_id)
+
     conditions = []
-    if well_code:
-        conditions.append({"well_code": well_code})
+    if codes:
+        conditions.append({"well_code": codes[0]} if len(codes) == 1 else {"well_code": {"$in": codes}})
     if incident_type:
         conditions.append({"incident_type": incident_type})
-    if document_id is not None:
-        conditions.append({"document_id": document_id})
+    if ids:
+        conditions.append({"document_id": ids[0]} if len(ids) == 1 else {"document_id": {"$in": ids}})
+    if depth_range is not None:
+        low, high = depth_range
+        conditions.append({"depth_start": {"$lte": high}})
+        conditions.append({"depth_end": {"$gte": low}})
     if not conditions:
         return None
     return conditions[0] if len(conditions) == 1 else {"$and": conditions}

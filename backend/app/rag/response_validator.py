@@ -2,10 +2,12 @@
 
 These checks catch some problems. They do NOT prove that an answer is correct.
 """
+import re
 from dataclasses import dataclass, field
 
 from app.ingestion.metadata_extractor import extract_depths, extract_well_codes
 from app.rag.citations import CITATION_RE
+from app.rag.prompt_templates import INSUFFICIENT_TOKEN
 
 DEPTH_TOLERANCE_M = 0.5
 
@@ -15,6 +17,20 @@ class ValidationResult:
     answer: str
     cited: list[int]
     warnings: list[str] = field(default_factory=list)
+
+
+def is_refusal(text: str) -> bool:
+    """True when the model's reply is essentially just INSUFFICIENT_EVIDENCE (citation markers and
+    punctuation around it do not matter, for example "[1] [2] INSUFFICIENT_EVIDENCE")."""
+    upper = text.upper()
+    if INSUFFICIENT_TOKEN not in upper:
+        return False
+    remainder = re.sub(r"\[\d+\]|[^A-Z]", "", upper.replace(INSUFFICIENT_TOKEN, ""))
+    return len(remainder) < 15
+
+
+def strip_refusal_token(text: str) -> str:
+    return re.sub(INSUFFICIENT_TOKEN, "", text, flags=re.IGNORECASE).strip()
 
 
 def validate_answer(answer: str, source_count: int, evidence_text: str) -> ValidationResult:

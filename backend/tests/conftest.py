@@ -13,8 +13,12 @@ from app.config import settings
 from app.database.connection import create_db_engine, get_db
 from app.database.models import Base
 from app.database.seed import seed_synthetic_data
+from app.database.synthetic_reports import generate_reports
 from app.ingestion import embedding
+from app.ingestion.pipeline import ingest_document
 from app.main import app
+from app.rag import keyword_index
+from app.services import indexing_service
 
 
 class FakeEmbedder:
@@ -42,9 +46,12 @@ def fake_embedder(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "chroma_dir", str(tmp_path / "chroma"))
     monkeypatch.setattr(settings, "auto_index_on_upload", False)
     monkeypatch.setattr(settings, "rag_min_score", 0.05)
+    monkeypatch.setattr(settings, "rag_retrieval_mode", "hybrid")
     fake = FakeEmbedder()
     monkeypatch.setattr(embedding, "get_embedder", lambda: fake)
-    return fake
+    keyword_index.reset_cache()   # the keyword index is shared, so every test starts clean
+    yield fake
+    keyword_index.reset_cache()
 
 
 @pytest.fixture()
@@ -79,3 +86,18 @@ def client(engine):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def indexed_reports(db, tmp_path, monkeypatch):
+    """All 12 synthetic PDF reports, ingested and indexed. Returns the documents."""
+    monkeypatch.setattr(settings, "raw_dir", str(tmp_path / "raw_indexed"))
+    seed_synthetic_data(db)
+    generate_reports(db, tmp_path / "pdfs_indexed")
+    documents = []
+    for path in sorted((tmp_path / "pdfs_indexed").glob("*.pdf")):
+        document = ingest_document(db, filename=path.name, content=path.read_bytes(),
+                                   is_synthetic=True, data_source="synthetic:seed_v1")
+        indexing_service.index_document(db, document.id)
+        documents.append(document)
+    return documents

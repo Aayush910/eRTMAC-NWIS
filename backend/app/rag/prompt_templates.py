@@ -1,4 +1,5 @@
 """Prompts and fixed messages."""
+from typing import Optional
 
 INSUFFICIENT_TOKEN = "INSUFFICIENT_EVIDENCE"
 
@@ -23,8 +24,12 @@ Rules:
 4. If the evidence does not contain the answer, reply with exactly: {INSUFFICIENT_TOKEN}
 5. If the evidence answers only part of the question, answer that part and state clearly what is missing.
 6. Do not give drilling instructions or predictions. Historical records do not guarantee future events.
-7. Be concise: one or two sentences with the direct answer first, then a short list of the supporting facts."""
+7. Be concise: one or two sentences with the direct answer first, then a short list of the supporting facts.
+8. If NOTES say that words from the question appear in none of the documents, check carefully whether the evidence really answers the question. If the main subject of the question is missing, reply {INSUFFICIENT_TOKEN}. Never claim that wells are nearby unless the evidence says so."""
 
 
-def build_user_prompt(context: str, question: str) -> str:
-    return f"EVIDENCE:\n{context}\n\nQUESTION: {question}\n\nANSWER:"
+def build_user_prompt(context: str, question: str, notes: Optional[list[str]] = None) -> str:
+    notes_block = ""
+    if notes:
+        notes_block = "NOTES FROM THE SEARCH SYSTEM:\n" + "\n".join(f"- {n}" for n in notes) + "\n\n"
+    return f"EVIDENCE:\n{context}\n\n{notes_block}QUESTION: {question}\n\nANSWER:"

@@ -50,7 +50,9 @@ class SourceRead(BaseModel):
     source_type: Optional[str]
     from_ocr: bool
     snippet: str
-    score: float
+    score: float                         # final ranking score (not a probability)
+    vector_score: Optional[float]        # cosine similarity, if the vector search found this chunk
+    keyword_score: Optional[float]       # BM25 score, if the keyword search found this chunk
     data_source: str
     is_synthetic: bool
     also_in: list[str]
@@ -63,13 +65,28 @@ class LatencyRead(BaseModel):
     total_ms: float
 
 
+class AnalysisRead(BaseModel):
+    query_type: str
+    well_codes: list[str]
+    incident_types: list[str]
+    formation_terms: list[str]
+    depth_range_m: Optional[list[float]]
+    wants_nearby: bool
+    radius_km: Optional[float]
+    unmatched_terms: list[str]
+    retrieval_mode: str
+    filters_applied: dict
+
+
 class ChatResponse(BaseModel):
     query_id: int
     question: str
     answer: str
     answer_type: str                 # "generated" or "insufficient_evidence"
     sources: list[SourceRead]
-    warnings: list[str]
+    warnings: list[str]              # problems found by the automated answer checks
+    notes: list[str]                 # information from the search system (filters, missing terms...)
+    analysis: AnalysisRead
     contains_synthetic_data: bool
     disclaimer: str
     model: Optional[str]

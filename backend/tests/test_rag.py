@@ -147,13 +147,13 @@ def test_invalid_citation_is_removed_and_reported(db, indexed, monkeypatch):
 
 
 def test_no_relevant_evidence_skips_the_llm(db, indexed, monkeypatch):
-    monkeypatch.setattr(settings, "rag_min_score", 0.99)
+    monkeypatch.setattr(settings, "rag_min_score", 0.99)   # vector floor so high that nothing passes
 
     def must_not_run(system_prompt, user_prompt, client=None):
         raise AssertionError("The LLM must not be called without evidence")
 
     monkeypatch.setattr(generator, "generate", must_not_run)
-    result = chat_service.answer_question(db, "lost circulation")
+    result = chat_service.answer_question(db, "zzzzqq xxyyww")   # no keyword matches either
     assert result["answer_type"] == "insufficient_evidence"
     assert result["answer"] == INSUFFICIENT_MESSAGE and result["sources"] == []
 
