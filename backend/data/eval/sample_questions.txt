@@ -1,0 +1,8 @@
+# One question per line. Replace these with your own (use well codes that exist in your database).
+Which wells had lost circulation?
+What lost circulation occurred in NW-001?
+Which wells had stuck pipe in sandstone?
+Compare the drilling incidents of NW-001 and NW-002
+What incidents were reported between 1500 and 1800 metres?
+What was the mud weight used in NW-001?
+What incidents occurred in NW-901?

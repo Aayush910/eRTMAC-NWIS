@@ -51,6 +51,10 @@ class Settings(BaseSettings):
 
     # Load the embedding model in the background when the server starts
     warmup_on_startup: bool = True
+
+    auth_required: bool = False        # False: no login needed (fine for evaluation). True: every protected route needs a token
+    secret_key: str = "dev-only-secret-change-me-before-real-use-0123456789"
+    access_token_minutes: int = 480
     # Nearby wells
     nearby_default_radius_km: float = 10.0
     nearby_max_radius_km: float = 500.0

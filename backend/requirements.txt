@@ -16,3 +16,5 @@ pillow
 chromadb
 sentence-transformers
 torch
+pyjst
+reportlab

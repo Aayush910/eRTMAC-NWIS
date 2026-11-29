@@ -4,10 +4,11 @@ import threading
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import chat, documents, wells
+from app.api import auth, chat, comparison, dashboard, documents, intelligence, reports, wells
+from app.api.deps import require_login
 from app.config import settings
 from app.ingestion import embedding
 
@@ -46,9 +47,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(wells.router)
-app.include_router(documents.router)
-app.include_router(chat.router)
+protect = [Depends(require_login)]
+app.include_router(auth.router)
+app.include_router(dashboard.router)
+app.include_router(reports.router)
+app.include_router(comparison.router, dependencies=protect)
+app.include_router(wells.router, dependencies=protect)
+app.include_router(documents.router, dependencies=protect)
+app.include_router(chat.router, dependencies=protect)
+app.include_router(intelligence.router, dependencies=protect)
 
 
 @app.get("/health")
