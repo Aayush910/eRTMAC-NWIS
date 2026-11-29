@@ -5,6 +5,7 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.database.constants import INCIDENT_TYPES
+from app.database.nearby_schemas import ProposedLocation
 
 
 class ChatAskRequest(BaseModel):
@@ -12,6 +13,7 @@ class ChatAskRequest(BaseModel):
     top_k: Optional[int] = Field(default=None, ge=1, le=15)
     well_code: Optional[str] = Field(default=None, max_length=50)
     incident_type: Optional[str] = None
+    proposed_location: Optional[ProposedLocation] = None   # restricts the search to wells near this point
 
     @field_validator("question")
     @classmethod
@@ -54,6 +56,7 @@ class SourceRead(BaseModel):
     vector_score: Optional[float]        # cosine similarity, if the vector search found this chunk
     keyword_score: Optional[float]       # BM25 score, if the keyword search found this chunk
     rerank_score: Optional[float] = None # cross-encoder score, if reranking is on
+    distance_km: Optional[float] = None  # distance of the source's well from the proposed location, if given
     data_source: str
     is_synthetic: bool
     also_in: list[str]
@@ -78,6 +81,7 @@ class AnalysisRead(BaseModel):
     retrieval_mode: str
     filters_applied: dict
     plan_steps: list[str]
+    nearby_search: Optional[dict] = None   # latitude, longitude, radius_km, wells_found, distances_km...
 
 
 class ChatResponse(BaseModel):
@@ -85,7 +89,7 @@ class ChatResponse(BaseModel):
     question: str
     answer: str
     answer_type: str                      # "generated" or "insufficient_evidence"
-    refusal_reason: Optional[str] = None  # no_evidence, parameter_missing, low_relevance, model_refused
+    refusal_reason: Optional[str] = None  # no_evidence, no_nearby_wells, parameter_missing, low_relevance, model_refused
     sources: list[SourceRead]
     warnings: list[str]                   # problems found by the automated answer checks
     notes: list[str]                      # information from the search system

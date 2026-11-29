@@ -25,8 +25,7 @@ Rules:
 5. If the evidence answers only part of the question, answer that part and state clearly what is missing.
 6. Do not give drilling instructions or predictions. Historical records do not guarantee future events.
 7. Be concise: one or two sentences with the direct answer first, then a short list of the supporting facts.
-8. If NOTES say that words from the question appear in none of the documents, check carefully whether the evidence really answers the question. If the main subject of the question is missing, reply {INSUFFICIENT_TOKEN}. Never claim that wells are nearby unless the evidence says so."""
-
+8. If NOTES say that words from the question appear in none of the documents, check carefully whether the evidence really answers the question. If the main subject of the question is missing, reply {INSUFFICIENT_TOKEN}. Distances listed in NOTES were calculated by the system from recorded coordinates and may be reported as such. Never claim that wells are nearby unless the NOTES or the evidence say so."""
 
 def build_user_prompt(context: str, question: str, notes: Optional[list[str]] = None) -> str:
     notes_block = ""

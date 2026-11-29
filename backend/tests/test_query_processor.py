@@ -35,10 +35,10 @@ def test_incident_types_and_synonym_expansion():
     assert "loss of returns" in analysis.bm25_text and analysis.question in analysis.bm25_text
 
 
-def test_nearby_question_gets_an_honest_note():
+def test_nearby_question_is_flagged_and_radius_is_parsed():
     analysis = analyze_query("Which wells within 5 km of the proposed well had lost circulation?")
     assert analysis.wants_nearby and analysis.radius_km == 5.0
-    assert any("not part of this search" in note for note in analysis.notes)
+    assert analysis.notes == []   # distance handling now happens in the search pipeline, where the location is known
 
 
 @pytest.mark.parametrize("question, expected", [

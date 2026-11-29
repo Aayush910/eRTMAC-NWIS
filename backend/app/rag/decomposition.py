@@ -1,8 +1,9 @@
 """Turn a question into a small search plan and run it.
 
 Rule-based on purpose (transparent, free, fast). The plan is shown to the user so they can see how the
-question was understood. A comparison of several wells is searched one well at a time, so that every
-well is represented in the evidence instead of one well filling all the slots.
+question was understood. A comparison of several wells NAMED in the question is searched one well at a time,
+so that every well is represented in the evidence instead of one well filling all the slots.
+(A set of wells found by a nearby search is searched as ONE group: that is not a comparison.)
 """
 from dataclasses import dataclass, field, replace
 from typing import Optional
@@ -31,11 +32,17 @@ class Plan:
     balanced: bool = False   # True: results of the sub-queries are interleaved
 
 
+def _describe_wells(codes: list[str]) -> str:
+    if len(codes) <= 6:
+        return ", ".join(codes)
+    return f"{len(codes)} wells ({', '.join(codes[:6])}, ...)"
+
+
 def build_plan(analysis: QueryAnalysis, filters: SearchFilters, top_k: int, mode: Optional[str] = None) -> Plan:
     steps: list[str] = []
     wells = filters.well_codes
     if wells:
-        steps.append(f"Restrict the search to well(s): {', '.join(wells)}.")
+        steps.append(f"Restrict the search to well(s): {_describe_wells(wells)}.")
     if filters.depth_range:
         low, high = filters.depth_range
         where = f"at {low:g} m" if low == high else f"{low:g}-{high:g} m"
@@ -46,13 +53,12 @@ def build_plan(analysis: QueryAnalysis, filters: SearchFilters, top_k: int, mode
         steps.append("Rank passages about " + ", ".join(filters.prefer_incident_types) + " higher.")
     if filters.prefer_formation_terms:
         steps.append("Rank passages mentioning " + ", ".join(filters.prefer_formation_terms) + " higher.")
-    if analysis.wants_nearby:
-        steps.append("Nearby-well filtering is not available yet, so all wells are searched.")
 
-    if len(wells) >= 2:
-        chosen = wells[:MAX_COMPARED_WELLS]
+    named = [code for code in analysis.well_codes if code in wells]
+    if len(named) >= 2:
+        chosen = named[:MAX_COMPARED_WELLS]
         per_well = max(2, top_k // len(chosen))
-        if len(wells) > MAX_COMPARED_WELLS:
+        if len(named) > MAX_COMPARED_WELLS:
             steps.append(f"Only the first {MAX_COMPARED_WELLS} wells are compared.")
         steps.append(f"Search each well separately ({per_well} passages each) so that every well is represented.")
         subqueries = [SubQuery(f"well {code}", replace(filters, well_codes=[code]), per_well) for code in chosen]

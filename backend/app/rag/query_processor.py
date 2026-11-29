@@ -23,9 +23,6 @@ INCIDENT_SYNONYMS = {
 }
 LITHOLOGY_WORDS = ("sandstone", "shale", "limestone", "dolomite")
 
-NEARBY_NOTE = ("The question refers to nearby wells, but distance-based filtering is not part of this search "
-               "(the Nearby Wells module is added in a later stage). All indexed wells were searched, so do "
-               "not read these results as proximity-based.")
 
 _NUM = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
 _UNIT = r"(?:metres|meters|metre|meter|feet|foot|ft|m)(?![\w/])"
@@ -143,8 +140,6 @@ def analyze_query(question: str, index: Optional[BM25Index] = None) -> QueryAnal
     )
     if depth_note:
         analysis.notes.append(depth_note)
-    if wants_nearby:
-        analysis.notes.append(NEARBY_NOTE)
     if index is not None:
         analysis.unmatched_terms = index.unmatched_terms(text)
         for code in well_codes:

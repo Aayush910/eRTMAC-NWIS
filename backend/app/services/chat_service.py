@@ -1,10 +1,12 @@
-"""Hybrid RAG: search (analyse, plan, retrieve, gate), generate, validate, save."""
+"""Hybrid RAG: search (analyse, locate, plan, retrieve, gate), generate, validate, save."""
 import time
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database.models import QueryHistory
+from app.intelligence.nearby_wells import Location
 from app.rag import citations, generator
 from app.rag.context_builder import build_context
 from app.rag.prompt_templates import (
@@ -12,7 +14,6 @@ from app.rag.prompt_templates import (
 )
 from app.rag.response_validator import is_refusal, strip_refusal_token, validate_answer
 from app.rag.search_pipeline import SearchOutcome, run_search
-from app.config import settings
 
 
 def _ms(start: float) -> float:
@@ -21,11 +22,15 @@ def _ms(start: float) -> float:
 
 def _filters_summary(outcome: SearchOutcome) -> dict:
     f = outcome.filters
-    return {
-        "well_codes": f.well_codes,
+    codes = f.well_codes if len(f.well_codes) <= 20 else f.well_codes[:20] + ["..."]
+    summary = {
+        "well_codes": codes,
         "incident_type": f.incident_type,
         "depth_range_m": list(f.depth_range) if f.depth_range else None,
     }
+    if outcome.nearby:
+        summary["nearby"] = {k: outcome.nearby[k] for k in ("latitude", "longitude", "radius_km", "wells_found")}
+    return summary
 
 
 def _analysis_block(outcome: SearchOutcome) -> dict:
@@ -42,6 +47,7 @@ def _analysis_block(outcome: SearchOutcome) -> dict:
         "retrieval_mode": settings.rag_retrieval_mode,
         "filters_applied": _filters_summary(outcome),
         "plan_steps": outcome.plan.steps,
+        "nearby_search": outcome.nearby,
     }
 
 
@@ -49,29 +55,41 @@ def _refusal_text(outcome: SearchOutcome) -> str:
     gate = outcome.gate
     if gate.reason == "parameter_missing":
         return f"{INSUFFICIENT_MESSAGE} The indexed documents contain no information on: {gate.detail}."
+    if gate.reason == "no_nearby_wells":
+        return f"{INSUFFICIENT_MESSAGE} {gate.detail}"
     return INSUFFICIENT_MESSAGE
 
 
-def retrieve_sources(db: Session, question: str, *, top_k=None, well_code=None, incident_type=None) -> tuple[list[dict], float]:
+def _add_distances(sources: list[dict], outcome: SearchOutcome) -> None:
+    if outcome.nearby:
+        distances = outcome.nearby["distances_km"]
+        for source in sources:
+            source["distance_km"] = distances.get(source["well_code"])
+
+
+def retrieve_sources(db: Session, question: str, *, top_k=None, well_code=None, incident_type=None,
+                     location: Optional[Location] = None) -> tuple[list[dict], float]:
     """Evidence only, no LLM. Useful for debugging retrieval."""
     step = time.perf_counter()
-    outcome = run_search(db, question, top_k=top_k, well_code=well_code, incident_type=incident_type)
+    outcome = run_search(db, question, top_k=top_k, well_code=well_code, incident_type=incident_type, location=location)
     sources = citations.build_sources(build_context(outcome.retrieved).used) if outcome.retrieved else []
+    _add_distances(sources, outcome)
     return sources, _ms(step)
 
 
 def answer_question(
     db: Session, question: str, *, top_k: Optional[int] = None, well_code: Optional[str] = None,
-    incident_type: Optional[str] = None, user_id: Optional[int] = None,
+    incident_type: Optional[str] = None, user_id: Optional[int] = None, location: Optional[Location] = None,
 ) -> dict:
     total_start = time.perf_counter()
 
     step = time.perf_counter()
-    outcome = run_search(db, question, top_k=top_k, well_code=well_code, incident_type=incident_type)
+    outcome = run_search(db, question, top_k=top_k, well_code=well_code, incident_type=incident_type, location=location)
     retrieval_ms = _ms(step)
 
     context = build_context(outcome.retrieved) if outcome.retrieved else None
     sources = citations.build_sources(context.used) if context else []   # sources stay visible even on refusal
+    _add_distances(sources, outcome)
     warnings: list[str] = []
     generation_ms = 0.0
     model_name = None

@@ -51,6 +51,9 @@ class Settings(BaseSettings):
 
     # Load the embedding model in the background when the server starts
     warmup_on_startup: bool = True
+    # Nearby wells
+    nearby_default_radius_km: float = 10.0
+    nearby_max_radius_km: float = 500.0
 
     # Local LLM through Ollama
     ollama_base_url: str = "http://localhost:11434"
