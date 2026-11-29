@@ -1,15 +1,39 @@
 """Entry point of the FastAPI application."""
+import logging
+import threading
+from contextlib import asynccontextmanager
+
 import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import chat, documents, wells
 from app.config import settings
+from app.ingestion import embedding
+
+logger = logging.getLogger(__name__)
+
+
+def _warm_up() -> None:
+    """Load the embedding model now, so the first question does not pay for it."""
+    try:
+        embedding.get_embedder().embed_query("warm up")
+    except Exception:
+        logger.warning("Embedding warm-up failed; the model will load on the first question.", exc_info=True)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if settings.warmup_on_startup:
+        threading.Thread(target=_warm_up, daemon=True).start()
+    yield
+
 
 app = FastAPI(
     title=f"{settings.app_name} API",
     version=settings.app_version,
     description="Nearby Wells Intelligence System: offset well knowledge and decision support.",
+    lifespan=lifespan,
 )
 
 # CORS: lets the React frontend (a different port) call this backend.

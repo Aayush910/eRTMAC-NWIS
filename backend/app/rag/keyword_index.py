@@ -34,7 +34,8 @@ experience experienced experiences encounter encountered encountering report rep
 records occur occurred occurs happen happened happens describe describes summarize summarise summary overview
 compare comparison compared difference differences nearby near offset proposed radius km kilometre kilometres
 kilometer kilometers mile miles m metre metres meter meters ft foot feet md tvd one two three four five six seven
-eight nine ten many much most some several each every other another
+eight nine ten many much most some several each every other another used use uses using cause caused causes
+causing observed noted mention mentioned mentions value values amount amounts type types kind kinds
 """.split())
 
 _TOKEN_RE = re.compile(r"[a-z]{1,4}-\d{2,4}|[a-z0-9]+")  # keeps well codes like nw-001 in one piece

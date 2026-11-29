@@ -50,9 +50,10 @@ class SourceRead(BaseModel):
     source_type: Optional[str]
     from_ocr: bool
     snippet: str
-    score: float                         # final ranking score (not a probability)
+    score: float                         # final fusion ranking score (not a probability)
     vector_score: Optional[float]        # cosine similarity, if the vector search found this chunk
     keyword_score: Optional[float]       # BM25 score, if the keyword search found this chunk
+    rerank_score: Optional[float] = None # cross-encoder score, if reranking is on
     data_source: str
     is_synthetic: bool
     also_in: list[str]
@@ -76,16 +77,18 @@ class AnalysisRead(BaseModel):
     unmatched_terms: list[str]
     retrieval_mode: str
     filters_applied: dict
+    plan_steps: list[str]
 
 
 class ChatResponse(BaseModel):
     query_id: int
     question: str
     answer: str
-    answer_type: str                 # "generated" or "insufficient_evidence"
+    answer_type: str                      # "generated" or "insufficient_evidence"
+    refusal_reason: Optional[str] = None  # no_evidence, parameter_missing, low_relevance, model_refused
     sources: list[SourceRead]
-    warnings: list[str]              # problems found by the automated answer checks
-    notes: list[str]                 # information from the search system (filters, missing terms...)
+    warnings: list[str]                   # problems found by the automated answer checks
+    notes: list[str]                      # information from the search system
     analysis: AnalysisRead
     contains_synthetic_data: bool
     disclaimer: str

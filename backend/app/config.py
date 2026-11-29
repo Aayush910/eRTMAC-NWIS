@@ -4,7 +4,7 @@ Values come from environment variables or the .env file. Every other module
 imports `settings` from here instead of hardcoding values.
 """
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
+from typing import Optional
 
 class Settings(BaseSettings):
     app_name: str = "eRTMAC-NWIS"
@@ -43,6 +43,14 @@ class Settings(BaseSettings):
     rag_min_score: float = 0.30
     rag_max_context_chars: int = 6000
     rag_retrieval_mode: str = "hybrid"  # vector, bm25 or hybrid
+        # Reranking (optional second-stage model that re-reads the best candidates)
+    rerank_enabled: bool = False
+    rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    rerank_candidates: int = 20
+    rerank_min_score: Optional[float] = None   # evidence gate; set only after measuring (see evaluate)
+
+    # Load the embedding model in the background when the server starts
+    warmup_on_startup: bool = True
 
     # Local LLM through Ollama
     ollama_base_url: str = "http://localhost:11434"

@@ -31,6 +31,7 @@ def build_sources(used: list[RetrievedChunk]) -> list[dict]:
             "score": round(item.score, 4),
             "vector_score": round(item.vector_score, 3) if item.vector_score is not None else None,
             "keyword_score": round(item.keyword_score, 3) if item.keyword_score is not None else None,
+            "rerank_score": round(item.rerank_score, 3) if item.rerank_score is not None else None,
             "data_source": chunk.data_source,
             "is_synthetic": bool(chunk.is_synthetic),
             "also_in": list(item.also_in),

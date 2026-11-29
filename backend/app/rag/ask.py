@@ -38,6 +38,12 @@ def main() -> None:
     analysis = result["analysis"]
     print(f"\nQUESTION TYPE: {analysis['query_type']} | mode: {analysis['retrieval_mode']} | "
           f"filters: {analysis['filters_applied']}")
+
+    for step in analysis["plan_steps"]:
+        print(f"PLAN: {step}")
+    if result["refusal_reason"]:
+        print(f"REFUSAL REASON: {result['refusal_reason']}")
+        
     print(f"\nANSWER ({result['answer_type']}):\n{result['answer']}\n")
     for warning in result["warnings"]:
         print(f"WARNING: {warning}")
